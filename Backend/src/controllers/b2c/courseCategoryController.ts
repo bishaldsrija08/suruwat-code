@@ -72,8 +72,7 @@ const getAllCategories = async (req: Request, res: Response) => {
 // Get category details
 const getCategoryDetails = async (req: Request, res: Response) => {
     const { categoryId } = req.params;
-    const isvalid = isValidObjectId(categoryId);
-    if (!isvalid) {
+    if (!isValidObjectId(categoryId)) {
         return res.status(400).json({
             message: "Invalid category ID"
         })
@@ -93,8 +92,7 @@ const getCategoryDetails = async (req: Request, res: Response) => {
 // Update category
 const updateCategory = async (req: Request, res: Response) => {
     const { categoryId } = req.params;
-    const isvalid = isValidObjectId(categoryId);
-    if (!isvalid) {
+    if (!isValidObjectId(categoryId)) {
         return res.status(400).json({
             message: "Invalid category ID"
         })
@@ -131,8 +129,7 @@ const updateCategory = async (req: Request, res: Response) => {
 // Activate/deactivate
 const toggleCategoryStatus = async (req: Request, res: Response) => {
     const { categoryId } = req.params;
-    const isvalid = isValidObjectId(categoryId);
-    if (!isvalid) {
+    if (!isValidObjectId(categoryId)) {
         return res.status(400).json({
             message: "Invalid category ID"
         })
@@ -160,8 +157,7 @@ const toggleCategoryStatus = async (req: Request, res: Response) => {
 const deleteCategory = async (req: Request, res: Response) => {
     // Use soft deactivation instead of permanently deleting categories. Before deleting a category, also check whether any courses are associated with it.=> in futue
     const { categoryId } = req.params;
-    const isvalid = isValidObjectId(categoryId);
-    if (!isvalid) {
+    if (!isValidObjectId(categoryId)) {
         return res.status(400).json({
             message: "Invalid category ID"
         })

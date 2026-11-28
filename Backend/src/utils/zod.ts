@@ -3,6 +3,10 @@ import { CategoryStatus } from '../models/courses/courseCategory.model';
 import { CourseLevel, CourseStatus } from '../models/courses/course.model';
 import { InstructorStatus } from '../models/instructor/instructor.model';
 import { InquiryStatus, PreferredContact } from '../models/crm/courseInquiry.model';
+import { IApplicationStatus } from '../models/applications/courseApplication.model';
+import { BookingType, DemoSlotCreationType, DemoSlotStatus } from '../models/bookings/demoSlot.model';
+
+const objectId = z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid ID");
 
 export const courseCategorySchema = z.object({
     categoryName: z.string().min(1, "Course category name is required"),
@@ -29,7 +33,7 @@ export const courseSchema = z.object({
     courseStatus: z.enum(CourseStatus).optional(),
     courseIsFeatured: z.boolean().optional(),
     courseDisplayOrder: z.number().optional(),
-    courseInstructorId: z.string().min(1, "Course instructor is required")
+    courseInstructorId: objectId
 })
 
 export const instructorSchema = z.object({
@@ -55,10 +59,45 @@ export const courseInquirySchema = z.object({
     parentName: z.string().min(1, "Parent name is required"),
     parentEmail: z.string().email("Invalid email address"),
     parentPhone: z.string().min(1, "Parent phone is required"),
-    courseId: z.string().min(1, "Course ID is required"),
+    courseId: objectId,
     studentAge: z.number().min(0, "Student age must be a positive number").max(18, "Student age must not exceed 18 years"),
     inquiryMessage: z.string().optional(),
     preferredContactMethod: z.enum(PreferredContact).optional(),
     inquiryStatus: z.enum(InquiryStatus).optional(),
     adminNotes: z.string().optional()
 })
+
+export const courseApplicationSchema = z.object({
+    studentName: z.string().min(1, "Student name is required"),
+    studentDateOfBirth: z.string().min(1, "Student date of birth is required"),
+    studentAge: z.number().min(0, "Student age must be a positive number").max(18, "Student age must not exceed 18 years"),
+    parentName: z.string().min(1, "Parent name is required"),
+    parentEmail: z.string().email("Invalid email address"),
+    parentPhone: z.string().min(1, "Parent phone is required"),
+    courseId: objectId,
+    previousExperience: z.string().optional(),
+    preferredSchedule: z.string().optional(),
+    message: z.string().optional(),
+    applicationStatus: z.enum(IApplicationStatus).optional(),
+    adminNotes: z.string().optional()
+})
+
+export const demoSlotSchema = z
+    .object({
+        courseId: objectId,
+        instructorId: objectId,
+        bookingType: z.enum(BookingType),
+        startAt: z.coerce.date(),
+        endAt: z.coerce.date(),
+        capacity: z.number().int().min(1).optional(),
+    })
+    .strict()
+    .superRefine((d, ctx) => {
+        if (d.bookingType === BookingType.ONE_TO_ONE && d.capacity !== undefined && d.capacity !== 1) {
+            ctx.addIssue({
+                code: "custom",
+                path: ["capacity"],
+                message: "One-to-one slots always have capacity 1",
+            });
+        }
+    });

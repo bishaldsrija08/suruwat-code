@@ -40,7 +40,7 @@ const courseCategorySchema = new Schema<ICourseCategory>({
     },
     categoryStatus: {
         type: String,
-        enum: Object.values(CategoryStatus),
+        enum: CategoryStatus,
         default: CategoryStatus.ACTIVE
     },
     categoryDisplayOrder: {

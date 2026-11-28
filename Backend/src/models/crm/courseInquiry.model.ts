@@ -72,14 +72,14 @@ const courseInquirySchema = new Schema({
     },
     preferredContactMethod: {
         type: String,
-        enum: Object.values(PreferredContact),
+        enum: PreferredContact,
         default: PreferredContact.PHONE,
         trim: true
     },
     // By admins
     inquiryStatus: {
         type: String,
-        enum: Object.values(InquiryStatus),
+        enum: InquiryStatus,
         default: InquiryStatus.NEW,
         trim: true
     },

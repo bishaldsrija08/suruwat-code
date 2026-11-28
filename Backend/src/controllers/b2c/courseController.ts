@@ -64,8 +64,7 @@ const updateCourse = async (req: Request, res: Response) => {
         })
     }
 
-    const isvalid = isValidObjectId(courseId);
-    if (!isvalid) {
+    if (!isValidObjectId(courseId)) {
         return res.status(400).json({
             message: "Invalid course ID"
         })
@@ -131,8 +130,7 @@ const deleteCoure = async (req: Request, res: Response) => {
         })
     }
 
-    const isvalid = isValidObjectId(courseId);
-    if (!isvalid) {
+    if (!isValidObjectId(courseId)) {
         return res.status(400).json({
             message: "Invalid course ID"
         })
@@ -158,8 +156,7 @@ const publishUnpublishCourse = async (req: Request, res: Response) => {
             message: "Course ID is required"
         })
     }
-    const isvalid = isValidObjectId(courseId);
-    if (!isvalid) {
+    if (!isValidObjectId(courseId)) {
         return res.status(400).json({
             message: "Invalid course ID"
         })
@@ -184,8 +181,7 @@ const markCourseAsFeatured = async (req: Request, res: Response) => {
             message: "Course ID is required"
         })
     }
-    const isvalid = isValidObjectId(courseId);
-    if (!isvalid) {
+    if (!isValidObjectId(courseId)) {
         return res.status(400).json({
             message: "Invalid course ID"
         })
@@ -232,7 +228,6 @@ const manageCourseModulesAndLearningOutcomes = async (req: Request, res: Respons
             message: "Course not found"
         })
     }
-
 }
 
 // Public features
@@ -269,6 +264,7 @@ const getCourseBySlug = async (req: Request, res: Response) => {
         data: course
     })
 }
+
 // - Filter courses by category and difficulty level.
 const filterCourses = async (req: Request, res: Response) => {
     const { category, level } = req.query;
@@ -280,6 +276,7 @@ const filterCourses = async (req: Request, res: Response) => {
     // Implement the filtering logic here
 
 }
+
 // - Search courses by title.
 const searchCourses = async (req: Request, res: Response) => {
     const { title } = req.query;

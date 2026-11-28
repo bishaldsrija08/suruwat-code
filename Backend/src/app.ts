@@ -3,11 +3,13 @@ import courseCategoryRoutes = require("./routes/b2c/courseCategoryRoutes");
 import courseRoutes = require("./routes/b2c/courseRoutes");
 import instructorRoutes = require("./routes/b2c/instructorRoutes");
 import courseInquiryRoutes = require("./routes/b2c/courseInquiryRoutes");
+import demoSlotRoutes = require("./routes/b2c/demoSlotRoutes");
 
 const app = express();
 
+// Middleware
 app.use(express.json());
-
+app.use(express.urlencoded({ extended: true }));
 
 // Routes starts
 
@@ -22,6 +24,9 @@ app.use("/api/", instructorRoutes)
 
 // Course inquiry routes
 app.use("/api/", courseInquiryRoutes);
+
+// Demo slot routes
+app.use("/api/", demoSlotRoutes);
 
 
 // Routes ends

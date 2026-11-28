@@ -84,7 +84,7 @@ const courseCategorySchema = new Schema<ICourseCategory>({
     },
     courseLevel: {
         type: String,
-        enum: Object.values(CourseLevel),
+        enum: CourseLevel,
         required: [true, "Course level is required"],
     },
     courseLearningOutcomes: {
@@ -103,7 +103,7 @@ const courseCategorySchema = new Schema<ICourseCategory>({
     },
     courseStatus: {
         type: String,
-        enum: Object.values(CourseStatus),
+        enum: CourseStatus,
         default: CourseStatus.DRAFT,
     },
     courseIsFeatured: {
