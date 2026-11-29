@@ -96,6 +96,20 @@ const demoSlotSchema = new Schema<IDemoSlot>({
     timestamps: true
 })
 
+// Index to ensure no duplicate slots for the same recurring schedule at the same time
+demoSlotSchema.index(
+    {
+        recurringSchedule: 1,
+        startAt: 1,
+    },
+    {
+        unique: true,
+        partialFilterExpression: {
+            recurringSchedule: { $type: "objectId" },
+        },
+    }
+);
+
 // set capacity based on booking type
 demoSlotSchema.pre<IDemoSlot>("validate", function () {
     if (this.bookingType === BookingType.ONE_TO_ONE) {

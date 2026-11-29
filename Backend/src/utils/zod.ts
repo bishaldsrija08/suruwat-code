@@ -5,6 +5,7 @@ import { InstructorStatus } from '../models/instructor/instructor.model';
 import { InquiryStatus, PreferredContact } from '../models/crm/courseInquiry.model';
 import { IApplicationStatus } from '../models/applications/courseApplication.model';
 import { BookingType } from '../models/bookings/demoSlot.model';
+import { isRealDate, isValidTimezone, ScheduleStatus } from '../models/bookings/demoSchedule.model';
 
 const objectId = z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid ID");
 
@@ -18,7 +19,7 @@ export const courseCategorySchema = z.object({
 
 export const courseSchema = z.object({
     courseTitle: z.string().min(1, "Course title is required"),
-    courseShortDescription: z.string().optional(),
+    courseShortDescription: z.string().optional(),  
     courseDescription: z.string().optional(),
     courseCategoryId: z.string().min(1, "Course category is required"),
     courseThumbnail: z.string().optional(),
@@ -104,3 +105,44 @@ export const demoSlotSchema = demoSlotFields.superRefine((d, ctx) => {
         });
     }
 });
+
+const demoScheduleBase = z.object({
+    courseId: objectId,
+    instructorId: objectId,
+    bookingType: z.enum(BookingType),
+    capacity: z.number().int().min(1, "Capacity must be at least 1"),
+    durationMinutes: z.number().int().min(15, "Duration must be at least 15 minutes").max(480),
+    daysOfWeek: z
+        .array(z.number().int().min(0).max(6))
+        .min(1, "At least one day of the week must be specified")
+        .max(7)
+        .refine((days) => new Set(days).size === days.length, "Days must be unique"),
+    startTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Start time must be in HH:mm format"),
+    timezone: z.string().refine(isValidTimezone, "Invalid timezone"),
+    startsOn: z.string().refine(isRealDate, "Invalid start date"),
+    endsOn: z.string().refine(isRealDate, "Invalid end date"),
+});
+
+// CREATE
+export const demoScheduleSchema = demoScheduleBase
+    .extend({
+        capacity: demoScheduleBase.shape.capacity.optional(),
+        timezone: demoScheduleBase.shape.timezone.default("Asia/Kathmandu"),
+        endsOn: demoScheduleBase.shape.endsOn.optional(),
+    })
+    .strict() // rejects scheduleStatus, generatedUntil, anything unknown
+    .superRefine((d, ctx) => {
+        if (d.bookingType === BookingType.ONE_TO_ONE && d.capacity !== undefined && d.capacity !== 1) {
+            ctx.addIssue({ code: "custom", path: ["capacity"], message: "One-to-one schedules always have capacity 1" });
+        }
+        if (d.endsOn && d.endsOn < d.startsOn) {
+            ctx.addIssue({ code: "custom", path: ["endsOn"], message: "End date cannot be before start date" });
+        }
+    });
+
+// UPDATE (PATCH)
+export const updateDemoScheduleSchema = demoScheduleBase
+    .extend({ endsOn: demoScheduleBase.shape.endsOn.nullable() }) // null removes the end date
+    .partial()
+    .strict()
+    .refine((d) => Object.keys(d).length > 0, { message: "No fields to update" });
