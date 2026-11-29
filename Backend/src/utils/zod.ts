@@ -4,7 +4,7 @@ import { CourseLevel, CourseStatus } from '../models/courses/course.model';
 import { InstructorStatus } from '../models/instructor/instructor.model';
 import { InquiryStatus, PreferredContact } from '../models/crm/courseInquiry.model';
 import { IApplicationStatus } from '../models/applications/courseApplication.model';
-import { BookingType, DemoSlotCreationType, DemoSlotStatus } from '../models/bookings/demoSlot.model';
+import { BookingType } from '../models/bookings/demoSlot.model';
 
 const objectId = z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid ID");
 
@@ -82,7 +82,7 @@ export const courseApplicationSchema = z.object({
     adminNotes: z.string().optional()
 })
 
-export const demoSlotSchema = z
+const demoSlotFields = z
     .object({
         courseId: objectId,
         instructorId: objectId,
@@ -91,13 +91,16 @@ export const demoSlotSchema = z
         endAt: z.coerce.date(),
         capacity: z.number().int().min(1).optional(),
     })
-    .strict()
-    .superRefine((d, ctx) => {
-        if (d.bookingType === BookingType.ONE_TO_ONE && d.capacity !== undefined && d.capacity !== 1) {
-            ctx.addIssue({
-                code: "custom",
-                path: ["capacity"],
-                message: "One-to-one slots always have capacity 1",
-            });
-        }
-    });
+    .strict();
+
+export const updateDemoSlotSchema = demoSlotFields.partial();
+
+export const demoSlotSchema = demoSlotFields.superRefine((d, ctx) => {
+    if (d.bookingType === BookingType.ONE_TO_ONE && d.capacity !== undefined && d.capacity !== 1) {
+        ctx.addIssue({
+            code: "custom",
+            path: ["capacity"],
+            message: "One-to-one slots always have capacity 1",
+        });
+    }
+});

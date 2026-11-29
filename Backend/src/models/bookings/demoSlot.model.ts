@@ -54,12 +54,14 @@ const demoSlotSchema = new Schema<IDemoSlot>({
         required: [true, "End time is required"],
         validate: {
             validator: function (this: unknown, value: Date): boolean {
+                const startAt = this instanceof mongoose.Query
+                    ? this.get("startAt")
+                    : typeof this === "object" && this !== null && "startAt" in this
+                        ? this.startAt
+                        : undefined;
                 return (
-                    typeof this === "object" &&
-                    this !== null &&
-                    "startAt" in this &&
-                    this.startAt instanceof Date &&
-                    value > this.startAt
+                    startAt instanceof Date &&
+                    value > startAt
                 );
             },
             message: "End time must be after start time"
