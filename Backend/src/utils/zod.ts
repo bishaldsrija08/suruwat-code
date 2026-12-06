@@ -19,7 +19,7 @@ export const courseCategorySchema = z.object({
 
 export const courseSchema = z.object({
     courseTitle: z.string().min(1, "Course title is required"),
-    courseShortDescription: z.string().optional(),  
+    courseShortDescription: z.string().optional(),
     courseDescription: z.string().optional(),
     courseCategoryId: z.string().min(1, "Course category is required"),
     courseThumbnail: z.string().optional(),

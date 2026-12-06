@@ -80,6 +80,7 @@ const courseApplicationSchema = new Schema<ICourseApplication>({
     applicationStatus: {
         type: String,
         enum: IApplicationStatus,
+        required: [true, "Application status is required"],
         default: IApplicationStatus.PENDING
     },
     adminNotes: {
@@ -87,8 +88,6 @@ const courseApplicationSchema = new Schema<ICourseApplication>({
         trim: true
     }
 })
-
-
 
 const CourseApplication = mongoose.model<ICourseApplication>("CourseApplication", courseApplicationSchema);
 
