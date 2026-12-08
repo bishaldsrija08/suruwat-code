@@ -102,8 +102,6 @@ const createRecurringSchedule = async (req: Request, res: Response) => {
     });
 };
 
-export { createRecurringSchedule };
-
 // List schedules
 const listSchedules = async (req: Request, res: Response) => {
 
@@ -165,7 +163,8 @@ const pauseOrActivate = async (req: Request, res: Response) => {
         data: schedule
     });
 }
-// Generate slots manually
+
+// Generate slots manually for a specific schedule
 const generateSlotsManually = async (req: Request, res: Response) => {
     const { scheduleId } = req.params;
     if (!scheduleId) {
