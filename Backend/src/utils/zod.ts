@@ -5,7 +5,7 @@ import { InstructorStatus } from '../models/instructor/instructor.model';
 import { InquiryStatus, PreferredContact } from '../models/crm/courseInquiry.model';
 import { IApplicationStatus } from '../models/applications/courseApplication.model';
 import { BookingType } from '../models/bookings/demoSlot.model';
-import { isRealDate, isValidTimezone, ScheduleStatus } from '../models/bookings/demoSchedule.model';
+import { isRealDate, isValidTimezone } from '../models/bookings/demoSchedule.model';
 
 const objectId = z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid ID");
 
