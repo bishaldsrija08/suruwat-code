@@ -27,8 +27,8 @@ const createRecurringSchedule = async (req: Request, res: Response) => {
     if (error) {
         return res.status(400).json({ error: error.issues });
     }
-    const {
-        courseId, instructorId, bookingType, capacity, durationMinutes, daysOfWeek, startTime, timezone, startsOn, endsOn, } = data;
+    const { courseId, instructorId, bookingType, capacity, durationMinutes, daysOfWeek, startTime, timezone, startsOn, endsOn } = data;
+
     // Validate that startsOn is not in the past
     const today = DateTime.now().setZone(timezone).toISODate()!;
     if (startsOn < today) {
@@ -51,7 +51,7 @@ const createRecurringSchedule = async (req: Request, res: Response) => {
         return res.status(400).json({ message: "Course is not published" });
     }
 
-    // 5. Instructor must exist and be active
+    // Instructor must exist and be active
     const instructor = await Instructor.findById(instructorId);
     if (!instructor) {
         return res.status(404).json({ message: "Instructor not found" });
@@ -118,6 +118,7 @@ const listAllSchedules = async (req: Request, res: Response) => {
         data: schedules,
     });
 }
+
 // Get schedule details
 const getScheduleDetails = async (req: Request, res: Response) => {
     const { scheduleId } = req.params;
@@ -136,6 +137,7 @@ const getScheduleDetails = async (req: Request, res: Response) => {
         data: schedule
     })
 }
+
 // Update schedule
 const updateSchedule = async (req: Request, res: Response) => {
     const { scheduleId } = req.params;
