@@ -1,9 +1,13 @@
 import { Request, Response } from "express";
-import { demoScheduleSchema } from "../../utils/zod";
+import { demoScheduleSchema, updateDemoScheduleSchema } from "../../utils/zod";
 import { DateTime } from "luxon";
 import Instructor, { InstructorStatus } from "../../models/instructor/instructor.model";
 import Course, { CourseStatus } from "../../models/courses/course.model";
-import DemoSchedule, { DEFAULT_GROUP_CAPACITY, ScheduleStatus } from "../../models/bookings/demoSchedule.model";
+import DemoSchedule, {
+    DEFAULT_GROUP_CAPACITY,
+    IDemoSchedule,
+    ScheduleStatus,
+} from "../../models/bookings/demoSchedule.model";
 import DemoSlot, {
     BookingType,
     DemoSlotCreationType,
@@ -102,9 +106,17 @@ const createRecurringSchedule = async (req: Request, res: Response) => {
     });
 };
 
-// List schedules
-const listSchedules = async (req: Request, res: Response) => {
-
+// List all schedules
+const listAllSchedules = async (req: Request, res: Response) => {
+    const schedules = await DemoSchedule.find()
+    // .populate("courseId instructorId");
+    if (!schedules || schedules.length === 0) {
+        return res.status(404).json({ message: "No schedules found" });
+    }
+    return res.status(200).json({
+        message: "Schedules retrieved successfully",
+        data: schedules,
+    });
 }
 // Get schedule details
 const getScheduleDetails = async (req: Request, res: Response) => {
@@ -126,8 +138,127 @@ const getScheduleDetails = async (req: Request, res: Response) => {
 }
 // Update schedule
 const updateSchedule = async (req: Request, res: Response) => {
+    const { scheduleId } = req.params;
+    if (!scheduleId) {
+        return res.status(400).json({ message: "Schedule ID is required" });
+    }
+    if (!isValidObjectId(scheduleId)) {
+        return res.status(400).json({ message: "Invalid Schedule ID" });
+    }
 
+    const schedule = await DemoSchedule.findById(scheduleId);
+    if (!schedule) {
+        return res.status(404).json({ message: "Schedule not found" });
+    }
+    if (schedule.scheduleStatus === ScheduleStatus.ENDED) {
+        return res.status(409).json({ message: "Ended schedules cannot be updated" });
+    }
+
+    const { data, error } = updateDemoScheduleSchema.safeParse(req.body);
+    if (error) {
+        return res.status(400).json({ error: error.issues });
+    }
+
+    const courseId = data.courseId ?? schedule.courseId;
+    const instructorId = data.instructorId ?? schedule.instructorId;
+    const bookingType = data.bookingType ?? schedule.bookingType;
+    const capacity = data.capacity ?? (
+        bookingType !== schedule.bookingType && bookingType === BookingType.GROUP
+            ? DEFAULT_GROUP_CAPACITY
+            : schedule.capacity
+    );
+    const durationMinutes = data.durationMinutes ?? schedule.durationMinutes;
+    const daysOfWeek = data.daysOfWeek ?? schedule.daysOfWeek;
+    const startTime = data.startTime ?? schedule.startTime;
+    const timezone = data.timezone ?? schedule.timezone;
+    const startsOn = data.startsOn ?? schedule.startsOn;
+    const endsOn = data.endsOn === undefined ? schedule.endsOn : (data.endsOn ?? undefined);
+
+    // Validate the merged schedule because PATCH requests may only include some fields.
+    if (endsOn && endsOn < startsOn) {
+        return res.status(400).json({ message: "End date cannot be before start date" });
+    }
+    if (data.startsOn) {
+        const today = DateTime.now().setZone(timezone).toISODate()!;
+        if (startsOn < today) {
+            return res.status(400).json({ message: "Start date cannot be in the past" });
+        }
+    }
+    if (toMinutes(startTime) + durationMinutes > 24 * 60) {
+        return res.status(400).json({ message: "A session must finish on the same day it starts" });
+    }
+    if (bookingType === BookingType.ONE_TO_ONE && data.capacity !== undefined && data.capacity !== 1) {
+        return res.status(400).json({ message: "One-to-one schedules always have capacity 1" });
+    }
+
+    if (data.courseId && data.courseId.toString() !== schedule.courseId.toString()) {
+        const course = await Course.findById(courseId);
+        if (!course) {
+            return res.status(404).json({ message: "Course not found" });
+        }
+        if (course.courseStatus !== CourseStatus.PUBLISHED) {
+            return res.status(400).json({ message: "Course is not published" });
+        }
+    }
+    if (data.instructorId && data.instructorId.toString() !== schedule.instructorId.toString()) {
+        const instructor = await Instructor.findById(instructorId);
+        if (!instructor) {
+            return res.status(404).json({ message: "Instructor not found" });
+        }
+        if (instructor.instructorStatus !== InstructorStatus.ACTIVE) {
+            return res.status(400).json({ message: "Instructor is not active" });
+        }
+    }
+
+    // Prevent this update from creating a recurring time conflict with another schedule.
+    const candidateSchedules = await DemoSchedule.find({
+        _id: { $ne: schedule._id },
+        instructorId,
+        timezone,
+        scheduleStatus: { $in: [ScheduleStatus.ACTIVE, ScheduleStatus.PAUSED] },
+        daysOfWeek: { $in: daysOfWeek },
+        startsOn: { $lte: endsOn || "9999-12-31" },
+        $or: [
+            { endsOn: { $gte: startsOn } },
+            { endsOn: null },
+        ],
+    }).select("startTime durationMinutes");
+
+    const startMinutes = toMinutes(startTime);
+    const endMinutes = startMinutes + durationMinutes;
+    const conflictingSchedule = candidateSchedules.find((candidate) => {
+        const candidateStart = toMinutes(candidate.startTime);
+        const candidateEnd = candidateStart + candidate.durationMinutes;
+        return candidateStart < endMinutes && startMinutes < candidateEnd;
+    });
+    if (conflictingSchedule) {
+        return res.status(409).json({
+            message: "Instructor has a conflicting schedule",
+            conflictingScheduleId: conflictingSchedule._id,
+        });
+    }
+
+    // Keep one-to-one capacity fixed and let the schema hook sort the updated weekdays.
+    schedule.set({
+        courseId,
+        instructorId,
+        bookingType,
+        capacity: bookingType === BookingType.ONE_TO_ONE ? 1 : capacity,
+        durationMinutes,
+        daysOfWeek,
+        startTime,
+        timezone,
+        startsOn,
+        endsOn,
+    });
+    await schedule.save();
+
+    return res.status(200).json({
+        message: "Schedule updated successfully",
+        data: schedule,
+    });
 }
+
 // Delete/disable schedule
 const deleteSchedule = async (req: Request, res: Response) => {
     const { scheduleId } = req.params;
@@ -137,10 +268,42 @@ const deleteSchedule = async (req: Request, res: Response) => {
     if (!isValidObjectId(scheduleId)) {
         return res.status(400).json({ message: "Invalid Schedule ID" });
     }
-    // if there are any slots generated for this schedule, we cannot delete it. We can only disable it.
 
+    const schedule = await DemoSchedule.findById(scheduleId);
+    if (!schedule) {
+        return res.status(404).json({ message: "Schedule not found" });
+    }
 
+    // If slots were already created, keep the schedule history and mark it ended
+    // instead of deleting it and losing the link between the schedule and its slots.
+    const hasGeneratedSlots = await DemoSlot.exists({
+        recurringSchedule: schedule._id,
+    });
+
+    if (hasGeneratedSlots) {
+        if (schedule.scheduleStatus !== ScheduleStatus.ENDED) {
+            schedule.scheduleStatus = ScheduleStatus.ENDED;
+            await schedule.save();
+        }
+
+        return res.status(200).json({
+            message: "Schedule disabled because it has generated slots",
+            data: schedule,
+        });
+    }
+
+    const deletedSchedule = await DemoSchedule.findOneAndDelete({
+        _id: schedule._id,
+    });
+    if (!deletedSchedule) {
+        return res.status(409).json({ message: "Schedule changed. Please try again." });
+    }
+
+    return res.status(200).json({
+        message: "Schedule deleted successfully",
+    });
 }
+
 // Pause or activate
 const pauseOrActivate = async (req: Request, res: Response) => {
     const { scheduleId } = req.params;
@@ -164,26 +327,23 @@ const pauseOrActivate = async (req: Request, res: Response) => {
     });
 }
 
-// Generate slots manually for a specific schedule
-const generateSlotsManually = async (req: Request, res: Response) => {
-    const { scheduleId } = req.params;
-    if (!scheduleId) {
-        return res.status(400).json({ message: "Schedule ID is required" });
-    }
-    if (!isValidObjectId(scheduleId)) {
-        return res.status(400).json({ message: "Invalid Schedule ID" });
-    }
-    const schedule = await DemoSchedule.findById(scheduleId);
-    if (!schedule) {
-        return res.status(404).json({ message: "Schedule not found" });
-    }
-    if (schedule.scheduleStatus !== ScheduleStatus.ACTIVE) {
-        return res.status(409).json({ message: "Only active schedules can generate slots" });
-    }
+interface SlotGenerationResult {
+    generatedCount: number;
+    generatedSlots: unknown[];
+    skipped: Array<{ date: string | null; reason: string }>;
+    generatedThrough: string | null;
+}
 
+class ScheduleGenerationError extends Error {
+    constructor(message: string, readonly statusCode: number) {
+        super(message);
+    }
+}
+
+const generateSlotsForSchedule = async (schedule: IDemoSchedule): Promise<SlotGenerationResult> => {
     const startMinutes = toMinutes(schedule.startTime);
     if (startMinutes + schedule.durationMinutes > 24 * 60) {
-        return res.status(400).json({ message: "A session must finish on the same day it starts" });
+        throw new ScheduleGenerationError("A session must finish on the same day it starts", 400);
     }
 
     const [course, instructor] = await Promise.all([
@@ -192,21 +352,21 @@ const generateSlotsManually = async (req: Request, res: Response) => {
     ]);
 
     if (!course) {
-        return res.status(404).json({ message: "Course not found" });
+        throw new ScheduleGenerationError("Course not found", 404);
     }
     if (course.courseStatus !== CourseStatus.PUBLISHED) {
-        return res.status(409).json({ message: "Course is not published" });
+        throw new ScheduleGenerationError("Course is not published", 409);
     }
     if (!instructor) {
-        return res.status(404).json({ message: "Instructor not found" });
+        throw new ScheduleGenerationError("Instructor not found", 404);
     }
     if (instructor.instructorStatus !== InstructorStatus.ACTIVE) {
-        return res.status(409).json({ message: "Instructor is not active" });
+        throw new ScheduleGenerationError("Instructor is not active", 409);
     }
 
     const now = DateTime.now().setZone(schedule.timezone);
     if (!now.isValid) {
-        return res.status(400).json({ message: "Schedule timezone is invalid" });
+        throw new ScheduleGenerationError("Schedule timezone is invalid", 400);
     }
 
     const today = now.toISODate()!;
@@ -224,10 +384,7 @@ const generateSlotsManually = async (req: Request, res: Response) => {
         : windowEnd;
 
     if (firstDate > lastDate) {
-        return res.status(200).json({
-            message: "No upcoming dates fall within this schedule",
-            data: { generatedCount: 0, skipped: [] },
-        });
+        return { generatedCount: 0, generatedSlots: [], skipped: [], generatedThrough: schedule.generatedUntil ?? null };
     }
 
     const occurrences: Array<{ date: string; startAt: Date; endAt: Date }> = [];
@@ -357,27 +514,84 @@ const generateSlotsManually = async (req: Request, res: Response) => {
         );
     }
 
+    return {
+        generatedCount: createdSlots.length,
+        generatedSlots: createdSlots,
+        skipped,
+        generatedThrough: missing === 0 ? lastDate : (schedule.generatedUntil ?? null),
+    };
+};
+
+// Generate slots manually for a specific schedule
+const generateSlotsManually = async (req: Request, res: Response) => {
+    const { scheduleId } = req.params;
+    if (!scheduleId) {
+        return res.status(400).json({ message: "Schedule ID is required" });
+    }
+    if (!isValidObjectId(scheduleId)) {
+        return res.status(400).json({ message: "Invalid Schedule ID" });
+    }
+    const schedule = await DemoSchedule.findById(scheduleId);
+    if (!schedule) {
+        return res.status(404).json({ message: "Schedule not found" });
+    }
+    if (schedule.scheduleStatus !== ScheduleStatus.ACTIVE) {
+        return res.status(409).json({ message: "Only active schedules can generate slots" });
+    }
+
+    const data = await generateSlotsForSchedule(schedule);
     return res.status(200).json({
         message: "Demo slots generated successfully",
+        data,
+    });
+}
+
+// Generate slots for all active schedules
+const generateSlotsForAllActiveSchedules = async (req: Request, res: Response) => {
+    const schedules = await DemoSchedule.find({
+        scheduleStatus: ScheduleStatus.ACTIVE,
+    });
+
+    const results: Array<{
+        scheduleId: string;
+        generatedCount: number;
+        generatedThrough: string | null;
+        skipped: Array<{ date: string | null; reason: string }>;
+    }> = [];
+
+    let totalGenerated = 0;
+
+    for (const schedule of schedules) {
+        const result = await generateSlotsForSchedule(schedule);
+        totalGenerated += result.generatedCount;
+        results.push({
+            scheduleId: schedule._id.toString(),
+            generatedCount: result.generatedCount,
+            generatedThrough: result.generatedThrough,
+            skipped: result.skipped,
+        });
+    }
+
+    return res.status(200).json({
+        message: "Demo slot generation completed",
         data: {
-            generatedCount: createdSlots.length,
-            generatedSlots: createdSlots,
-            skipped,
-            generatedThrough: missing === 0 ? lastDate : (schedule.generatedUntil ?? null),
+            scheduleCount: schedules.length,
+            successCount: results.length,
+            totalGenerated,
+            results,
         },
     });
 }
-// Generate slots for all active schedules
 
 
 
 export default {
     createRecurringSchedule,
-    // listSchedules
+    listAllSchedules,
     getScheduleDetails,
-    // updateSchedule
+    updateSchedule,
     deleteSchedule,
     pauseOrActivate,
-    generateSlotsManually
-    // generateSlotsForAllActiveSchedules
+    generateSlotsManually,
+    generateSlotsForAllActiveSchedules
 }
