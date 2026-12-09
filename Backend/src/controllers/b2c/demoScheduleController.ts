@@ -583,8 +583,6 @@ const generateSlotsForAllActiveSchedules = async (req: Request, res: Response) =
     });
 }
 
-
-
 export default {
     createRecurringSchedule,
     listAllSchedules,
