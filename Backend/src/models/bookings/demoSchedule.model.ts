@@ -1,5 +1,6 @@
 import mongoose, { Document, Schema } from "mongoose";
 import { BookingType } from "./demoSlot.model";
+import { DateTime } from "luxon";
 
 export enum ScheduleStatus {
     ACTIVE = "active",
@@ -39,9 +40,10 @@ export const isRealDate = (value: string): boolean => {
     );
 };
 
+// Validates a timezone string using Luxon
 export const isValidTimezone = (tz: string): boolean => {
     try {
-        new Intl.DateTimeFormat("en-US", { timeZone: tz });
+        DateTime.now().setZone(tz);
         return true;
     } catch {
         return false;

@@ -21,7 +21,7 @@ const toMinutes = (hhmm: string): number => {
     return h * 60 + m;
 };
 
-// Create recurring schedule
+// Create recurring demo schedule
 const createRecurringSchedule = async (req: Request, res: Response) => {
     const { error, data } = demoScheduleSchema.safeParse(req.body);
     if (error) {

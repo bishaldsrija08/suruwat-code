@@ -1,4 +1,5 @@
 import mongoose, { Document, Schema } from "mongoose";
+import { isValidTimezone } from "./demoSchedule.model";
 
 export enum BookingType {
     ONE_TO_ONE = "one_to_one",
@@ -27,6 +28,7 @@ export interface IDemoSlot extends Document {
     demoSlotStatus: DemoSlotStatus;
     creationType: DemoSlotCreationType;
     recurringSchedule?: mongoose.Types.ObjectId;
+    timezone: string;
 }
 
 const demoSlotSchema = new Schema<IDemoSlot>({
@@ -91,6 +93,15 @@ const demoSlotSchema = new Schema<IDemoSlot>({
     recurringSchedule: {
         type: Schema.Types.ObjectId,
         ref: "DemoSchedule"
+    },
+    timezone: {
+        type: String,
+        required: [true, "Timezone is required"],
+        validate: {
+            validator: isValidTimezone,
+            message: "Invalid timezone"
+        },
+        default: "Asia/Kathmandu"
     }
 }, {
     timestamps: true

@@ -6,6 +6,7 @@ import courseInquiryRoutes = require("./routes/b2c/courseInquiryRoutes");
 import demoSlotRoutes = require("./routes/b2c/demoSlotRoutes");
 import demoScheduleRoutes = require("./routes/b2c/demoScheduleRoutes");
 import courseApplicationRoutes = require("./routes/b2c/courseApplicationRoutes");
+import demoBookingRoutes = require("./routes/b2c/demoBookingRoutes");
 
 const app = express();
 
@@ -35,6 +36,9 @@ app.use("/api/", demoScheduleRoutes)
 
 // Course application routes
 app.use("/api/", courseApplicationRoutes)
+
+// Demo booking routes
+app.use("/api/", demoBookingRoutes);
 
 
 // Routes ends

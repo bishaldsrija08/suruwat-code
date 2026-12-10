@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CategoryStatus } from '../models/courses/courseCategory.model';
-import { CourseLevel, CourseStatus } from '../models/courses/course.model';
+import { CourseLevel, CourseMode, CourseStatus } from '../models/courses/course.model';
 import { InstructorStatus } from '../models/instructor/instructor.model';
 import { InquiryStatus, PreferredContact } from '../models/crm/courseInquiry.model';
 import { IApplicationStatus } from '../models/applications/courseApplication.model';
@@ -34,7 +34,8 @@ export const courseSchema = z.object({
     courseStatus: z.enum(CourseStatus).optional(),
     courseIsFeatured: z.boolean().optional(),
     courseDisplayOrder: z.number().optional(),
-    courseInstructorId: objectId
+    courseInstructorId: objectId,
+    courseMode: z.enum(CourseMode).optional()
 })
 
 export const instructorSchema = z.object({
@@ -91,6 +92,7 @@ const demoSlotFields = z
         startAt: z.coerce.date(),
         endAt: z.coerce.date(),
         capacity: z.number().int().min(1).optional(),
+        timezone: z.string().refine(isValidTimezone, "Invalid timezone"),
     })
     .strict();
 
@@ -146,3 +148,36 @@ export const updateDemoScheduleSchema = demoScheduleBase
     .partial()
     .strict()
     .refine((d) => Object.keys(d).length > 0, { message: "No fields to update" });
+
+
+// export interface IDemoBooking {
+//     demoSlotId: mongoose.Types.ObjectId;
+//     courseId: mongoose.Types.ObjectId;
+//     studentName: string;
+//     studentAge: number;
+//     parentName: string;
+//     parentEmail: string;
+//     parentPhone: string;
+//     message?: string;
+//     bookingStatus: DemoBookingStatus;
+//     bookingReference: string;
+//     adminNote?: string;
+// }
+
+export const demoBookingBase = z.object({
+    demoSlotId: objectId,
+    courseId: objectId,
+    students: z.array(z.object({
+        studentName: z.string().trim().min(1, "Student name is required"),
+        studentAge: z.number().int().min(4, "Student age must be at least 4").max(18, "Student age must not exceed 18"),
+    }).strict()).min(1, "At least one student is required").max(8, "At most 8 students can be booked"),
+    parentName: z.string().trim().min(1, "Parent name is required"),
+    parentEmail: z.string().email("Invalid email address"),
+    parentPhone: z.string().trim().min(1, "Parent phone is required"),
+    message: z.string().optional(),
+}).strict();
+
+
+// CREATE
+// UPDATE (PATCH)
+// RESCHEDULE

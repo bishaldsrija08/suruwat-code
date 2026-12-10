@@ -12,6 +12,13 @@ export enum CourseStatus {
     PUBLISHED = "published",
     ARCHIVED = "archived",
 }
+
+export enum CourseMode {
+    ONLINE = "online",
+    OFFLINE = "offline",
+    HYBRID = "hybrid",
+}
+
 interface ICourseCategory extends Document {
     courseTitle: string;
     courseSlug: string;
@@ -31,6 +38,7 @@ interface ICourseCategory extends Document {
     courseIsFeatured: boolean;
     courseDisplayOrder: number;
     courseInstructorId: mongoose.Types.ObjectId;
+    courseMode: CourseMode;
 }
 
 const courseCategorySchema = new Schema<ICourseCategory>({
@@ -118,6 +126,12 @@ const courseCategorySchema = new Schema<ICourseCategory>({
         type: mongoose.Schema.Types.ObjectId,
         ref: "Instructor",
         required: [true, "Instructor is required"]
+    },
+    courseMode: {
+        type: String,
+        enum: CourseMode,
+        required: [true, "Course mode is required"],
+        default: CourseMode.ONLINE
     }
 }, {
     timestamps: true

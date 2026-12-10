@@ -8,3 +8,10 @@ To run compiled JavaScript instead, run `npm run build` followed by
 
 Search published courses by title with `GET /api/courses/search?title=...`.
 Title matching is case-insensitive.
+
+Create demo bookings with `POST /api/demo-bookings`. Send `demoSlotId`,
+`courseId`, `parentName`, `parentEmail`, `parentPhone`, an optional `message`,
+and `students` (an array of 1–8 objects with `studentName` and `studentAge`,
+ages 4–18). The response contains a `bookingReferences` array. The slot must
+be upcoming, scheduled, match the course, and have enough capacity.
+MongoDB transactions require a replica set or sharded cluster.

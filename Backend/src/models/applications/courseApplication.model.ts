@@ -69,9 +69,20 @@ const courseApplicationSchema = new Schema<ICourseApplication>({
         type: String,
         trim: true
     },
+    //     preferredSchedule { days: [String],
+    // timePreference: String }
+
     preferredSchedule: {
-        type: String,
-        trim: true
+        type: {
+            days: {
+                type: [String],
+                required: [true, "Days are required"]
+            },
+            timePreference: {
+                type: String,
+                required: [true, "Time preference is required"]
+            }
+        }
     },
     message: {
         type: String,
