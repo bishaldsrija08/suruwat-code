@@ -6,6 +6,7 @@ import { InquiryStatus, PreferredContact } from '../models/crm/courseInquiry.mod
 import { IApplicationStatus } from '../models/applications/courseApplication.model';
 import { BookingType } from '../models/bookings/demoSlot.model';
 import { isRealDate, isValidTimezone } from '../models/bookings/demoSchedule.model';
+import { DemoBookingStatus } from '../models/bookings/demoBooking.model';
 
 const objectId = z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid ID");
 
@@ -175,6 +176,10 @@ export const demoBookingBase = z.object({
     parentEmail: z.string().email("Invalid email address"),
     parentPhone: z.string().trim().min(1, "Parent phone is required"),
     message: z.string().optional(),
+}).strict();
+
+export const updateDemoBookingStatusSchema = z.object({
+    bookingStatus: z.enum(DemoBookingStatus),
 }).strict();
 
 

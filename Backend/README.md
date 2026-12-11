@@ -15,3 +15,9 @@ and `students` (an array of 1–8 objects with `studentName` and `studentAge`,
 ages 4–18). The response contains a `bookingReferences` array. The slot must
 be upcoming, scheduled, match the course, and have enough capacity.
 MongoDB transactions require a replica set or sharded cluster.
+
+Update a booking with `PATCH /api/demo-bookings/:bookingId/status` and a JSON
+body containing only `bookingStatus`: `pending`, `confirmed`, `rejected`,
+`cancelled`, `completed`, or `no_show`. Rejected and cancelled bookings release
+their seat; restoring one requires available capacity. This route currently has
+no authentication middleware, like the other administrative routes.

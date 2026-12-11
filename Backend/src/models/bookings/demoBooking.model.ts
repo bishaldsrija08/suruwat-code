@@ -1,6 +1,6 @@
 import mongoose, { Document, Schema } from "mongoose";
 
-enum DemoBookingStatus {
+export enum DemoBookingStatus {
     PENDING = "pending",
     CONFIRMED = "confirmed",
     REJECTED = "rejected",

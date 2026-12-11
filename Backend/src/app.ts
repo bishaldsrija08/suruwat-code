@@ -40,7 +40,6 @@ app.use("/api/", courseApplicationRoutes)
 // Demo booking routes
 app.use("/api/", demoBookingRoutes);
 
-
 // Routes ends
 
 export = app;

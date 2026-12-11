@@ -6,11 +6,11 @@
 // - Rejected and cancelled bookings release seats.
 
 import { Request, Response } from "express";
-import mongoose from "mongoose";
+import mongoose, { isValidObjectId } from "mongoose";
 import { randomUUID } from "crypto";
-import DemoBooking from "../../models/bookings/demoBooking.model";
+import DemoBooking, { DemoBookingStatus } from "../../models/bookings/demoBooking.model";
 import DemoSlot, { DemoSlotStatus } from "../../models/bookings/demoSlot.model";
-import { demoBookingBase } from "../../utils/zod";
+import { demoBookingBase, updateDemoBookingStatusSchema } from "../../utils/zod";
 
 
 // 1. Create multiple student bookings.
@@ -82,4 +82,93 @@ const createDemoBooking = async (req: Request, res: Response) => {
     }
 };
 
-export { createDemoBooking };
+// Get all demo bookings (admin)
+const getAllDemoBookings = async (req: Request, res: Response) => {
+    const bookings = await DemoBooking.find() // .populate("demoSlotId").populate("courseId");
+    if (bookings.length === 0) {
+        return res.status(404).json({ message: "No demo bookings found" });
+    }
+    return res.status(200).json({
+        message: "Demo bookings retrieved successfully",
+        data: bookings
+    })
+}
+
+// Get demo booking by ID (admin)
+const getDemoBookingById = async (req: Request, res: Response) => {
+    const { bookingId } = req.params;
+    if (!bookingId || !isValidObjectId(bookingId)) {
+        return res.status(400).json({ message: "Invalid booking ID" });
+    }
+    const booking = await DemoBooking.findById(bookingId);
+    if (!booking) {
+        return res.status(404).json({ message: "Demo booking not found" });
+    }
+    return res.status(200).json({
+        message: "Demo booking retrieved successfully",
+        data: booking
+    })
+};
+
+// Update booking status (admin)
+const updateBookingStatus = async (req: Request, res: Response) => {
+    const { bookingId } = req.params;
+    if (!bookingId || !isValidObjectId(bookingId)) {
+        return res.status(400).json({ message: "Invalid booking ID" });
+    }
+
+    const { data, error } = updateDemoBookingStatusSchema.safeParse(req.body);
+    if (error) {
+        return res.status(400).json({ message: "Validation error", error: error.issues });
+    }
+
+    const releasesSeat = (status: DemoBookingStatus) =>
+        status === DemoBookingStatus.REJECTED || status === DemoBookingStatus.CANCELLED;
+
+    const session = await mongoose.startSession();
+    try {
+        const result = await session.withTransaction(async () => {
+            const booking = await DemoBooking.findById(bookingId).session(session);
+            if (!booking) {
+                return "not_found";
+            }
+
+            const wasReleased = releasesSeat(booking.bookingStatus);
+            const willBeReleased = releasesSeat(data.bookingStatus);
+            if (wasReleased !== willBeReleased) {
+                const slot = await DemoSlot.findOneAndUpdate(
+                    {
+                        _id: booking.demoSlotId,
+                        ...(wasReleased
+                            ? { $expr: { $lt: ["$bookedCount", "$capacity"] } }
+                            : { bookedCount: { $gt: 0 } }),
+                    },
+                    { $inc: { bookedCount: wasReleased ? 1 : -1 } },
+                    { session, returnDocument: "after" }
+                );
+                if (!slot) {
+                    return "slot_conflict";
+                }
+            }
+
+            booking.bookingStatus = data.bookingStatus;
+            await booking.save({ session });
+            return "updated";
+        });
+
+        if (result === "not_found") {
+            return res.status(404).json({ message: "Demo booking not found" });
+        }
+        if (result === "slot_conflict") {
+            return res.status(409).json({ message: "Demo slot is unavailable or has inconsistent capacity" });
+        }
+        return res.status(200).json({ message: "Demo booking status updated successfully" });
+    } finally {
+        await session.endSession();
+    }
+};
+
+// Query and filter bookings (admin).
+
+
+export { createDemoBooking, updateBookingStatus, getAllDemoBookings, getDemoBookingById };

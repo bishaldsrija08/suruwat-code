@@ -1,7 +1,9 @@
 import express from "express";
-import { createDemoBooking } from "../../controllers/b2c/demoBookingController";
+import { createDemoBooking, getAllDemoBookings, getDemoBookingById, updateBookingStatus } from "../../controllers/b2c/demoBookingController";
 
 const router = express.Router();
-router.post("/demo-bookings", createDemoBooking);
+router.route("/demo-booking").post(createDemoBooking).get(getAllDemoBookings);
+router.route("/demo-booking/:bookingId").get(getDemoBookingById);
+router.route("/demo-booking/:bookingId/status").patch(updateBookingStatus);
 
 export = router;
