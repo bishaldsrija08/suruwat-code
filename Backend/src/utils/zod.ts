@@ -150,21 +150,6 @@ export const updateDemoScheduleSchema = demoScheduleBase
     .strict()
     .refine((d) => Object.keys(d).length > 0, { message: "No fields to update" });
 
-
-// export interface IDemoBooking {
-//     demoSlotId: mongoose.Types.ObjectId;
-//     courseId: mongoose.Types.ObjectId;
-//     studentName: string;
-//     studentAge: number;
-//     parentName: string;
-//     parentEmail: string;
-//     parentPhone: string;
-//     message?: string;
-//     bookingStatus: DemoBookingStatus;
-//     bookingReference: string;
-//     adminNote?: string;
-// }
-
 export const demoBookingBase = z.object({
     demoSlotId: objectId,
     courseId: objectId,
@@ -178,11 +163,11 @@ export const demoBookingBase = z.object({
     message: z.string().optional(),
 }).strict();
 
+// UPDATE (PATCH)
 export const updateDemoBookingStatusSchema = z.object({
     bookingStatus: z.enum(DemoBookingStatus),
 }).strict();
 
 
 // CREATE
-// UPDATE (PATCH)
 // RESCHEDULE

@@ -7,6 +7,7 @@ export enum DemoBookingStatus {
     CANCELLED = "cancelled",
     COMPLETED = "completed",
     NO_SHOW = "no_show",
+    RESCHEDULED = "rescheduled"
 }
 
 export interface IDemoBooking {

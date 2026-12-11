@@ -2,7 +2,7 @@
 // - Two children mean two reserved seats.
 // - Group capacity defaults to 5.
 // - One-to-one capacity remains 1, so a parent cannot book two children into a one-to-one slot.
-// - Pending and confirmed bookings occupy seats.
+// - Pending, confirmed and rescheduled bookings occupy seats.
 // - Rejected and cancelled bookings release seats.
 
 import { Request, Response } from "express";
@@ -168,7 +168,101 @@ const updateBookingStatus = async (req: Request, res: Response) => {
     }
 };
 
+// Reschedule a booking (admin)
+class OldSlotUnavailableError extends Error { }
+
+const rescheduleDemoBooking = async (req: Request, res: Response) => {
+    const { bookingId } = req.params;
+    const { newDemoSlot } = req.body ?? {};
+    if (!bookingId || !isValidObjectId(bookingId)) {
+        return res.status(400).json({ message: "Invalid booking ID" });
+    }
+    if (typeof newDemoSlot !== "string" || !isValidObjectId(newDemoSlot)) {
+        return res.status(400).json({ message: "Invalid new demo slot ID" });
+    }
+
+    const newSlotId = new mongoose.Types.ObjectId(newDemoSlot);
+    const session = await mongoose.startSession();
+    try {
+        const result = await session.withTransaction(async () => {
+            const booking = await DemoBooking.findById(bookingId).session(session);
+            if (!booking) {
+                return "not_found";
+            }
+            if (booking.bookingStatus !== DemoBookingStatus.PENDING &&
+                booking.bookingStatus !== DemoBookingStatus.CONFIRMED &&
+                booking.bookingStatus !== DemoBookingStatus.RESCHEDULED) {
+                return "not_reschedulable";
+            }
+            if (booking.demoSlotId.equals(newSlotId)) {
+                return "same_slot";
+            }
+
+            const oldSlotId = booking.demoSlotId;
+            const now = new Date();
+            const oldSlot = await DemoSlot.findOne({
+                _id: oldSlotId,
+                startAt: { $gt: now },
+                demoSlotStatus: { $ne: DemoSlotStatus.COMPLETED },
+                bookedCount: { $gt: 0 },
+            }).session(session);
+            if (!oldSlot) {
+                return "not_reschedulable";
+            }
+
+            const newSlot = await DemoSlot.findOneAndUpdate(
+                {
+                    _id: newSlotId,
+                    courseId: booking.courseId,
+                    demoSlotStatus: DemoSlotStatus.SCHEDULED,
+                    startAt: { $gt: now },
+                    $expr: { $lt: ["$bookedCount", "$capacity"] },
+                },
+                { $inc: { bookedCount: 1 } },
+                { session, returnDocument: "after" }
+            );
+            if (!newSlot) {
+                return "new_slot_unavailable";
+            }
+
+            booking.demoSlotId = newSlotId;
+            booking.bookingStatus = DemoBookingStatus.RESCHEDULED;
+            await booking.save({ session });
+
+            const released = await DemoSlot.findOneAndUpdate(
+                {
+                    _id: oldSlotId,
+                    startAt: { $gt: now },
+                    demoSlotStatus: { $ne: DemoSlotStatus.COMPLETED },
+                    bookedCount: { $gt: 0 },
+                },
+                { $inc: { bookedCount: -1 } },
+                { session, returnDocument: "after" }
+            );
+            if (!released) {
+                throw new OldSlotUnavailableError("Original demo slot is unavailable");
+            }
+            return "rescheduled";
+        });
+
+        if (result === "not_found") {
+            return res.status(404).json({ message: "Demo booking not found" });
+        }
+        if (result !== "rescheduled") {
+            return res.status(409).json({ message: "Booking cannot be rescheduled or the new slot is unavailable" });
+        }
+        return res.status(200).json({ message: "Demo booking rescheduled successfully" });
+    } catch (error) {
+        if (error instanceof OldSlotUnavailableError) {
+            return res.status(409).json({ message: error.message });
+        }
+        throw error;
+    } finally {
+        await session.endSession();
+    }
+};
+
 // Query and filter bookings (admin).
 
 
-export { createDemoBooking, updateBookingStatus, getAllDemoBookings, getDemoBookingById };
+export { createDemoBooking, updateBookingStatus, getAllDemoBookings, getDemoBookingById, rescheduleDemoBooking };

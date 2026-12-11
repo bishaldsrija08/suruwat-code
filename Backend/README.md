@@ -18,6 +18,14 @@ MongoDB transactions require a replica set or sharded cluster.
 
 Update a booking with `PATCH /api/demo-bookings/:bookingId/status` and a JSON
 body containing only `bookingStatus`: `pending`, `confirmed`, `rejected`,
-`cancelled`, `completed`, or `no_show`. Rejected and cancelled bookings release
+`cancelled`, `completed`, `no_show`, or `rescheduled`. Rejected and cancelled bookings release
 their seat; restoring one requires available capacity. This route currently has
 no authentication middleware, like the other administrative routes.
+
+Reschedule a pending, confirmed, or rescheduled booking with
+`PATCH /api/demo-booking/:bookingId/reschedule` and
+`{"newDemoSlot": "<slot ID>"}`. The original slot must be upcoming and not
+completed, and the new slot must be upcoming, scheduled, have available
+capacity, and belong to the same course. Its status becomes `rescheduled`,
+including when it was previously confirmed.
+This administrative route currently has no authentication middleware.
